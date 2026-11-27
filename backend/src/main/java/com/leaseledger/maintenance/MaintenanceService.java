@@ -12,6 +12,9 @@ import com.leaseledger.maintenance.MaintenanceDtos.CreateMaintenanceRequest;
 import com.leaseledger.maintenance.MaintenanceDtos.MaintenanceDetailResponse;
 import com.leaseledger.maintenance.MaintenanceDtos.MaintenanceResponse;
 import com.leaseledger.maintenance.MaintenanceDtos.PhotoResponse;
+import com.leaseledger.notification.Notification;
+import com.leaseledger.notification.NotificationOutbox;
+import com.leaseledger.notification.NotificationType;
 import com.leaseledger.security.AuthenticatedUser;
 import com.leaseledger.storage.FileStorage;
 import com.leaseledger.user.Role;
@@ -40,14 +43,17 @@ public class MaintenanceService {
     private final MaintenancePhotoRepository photos;
     private final LeaseRepository leases;
     private final FileStorage storage;
+    private final NotificationOutbox outbox;
     private final Clock clock;
 
     public MaintenanceService(MaintenanceRequestRepository requests, MaintenancePhotoRepository photos,
-                              LeaseRepository leases, FileStorage storage, Clock clock) {
+                              LeaseRepository leases, FileStorage storage, NotificationOutbox outbox,
+                              Clock clock) {
         this.requests = requests;
         this.photos = photos;
         this.leases = leases;
         this.storage = storage;
+        this.outbox = outbox;
         this.clock = clock;
     }
 
@@ -104,7 +110,36 @@ public class MaintenanceService {
             throw new ConflictException("A request that is " + request.getStatus()
                     + " cannot be moved to " + change.status());
         }
+        // The tenant hears about the manager's changes. (A tenant cancelling does not
+        // need an email telling them they cancelled.) Saved in this same transaction.
+        if (caller.role() == Role.MANAGER) {
+            outbox.add(statusChangedNotification(request));
+        }
         return MaintenanceResponse.from(request);
+    }
+
+    private static Notification statusChangedNotification(MaintenanceRequest request) {
+        String status = switch (request.getStatus()) {
+            case IN_PROGRESS -> "being worked on";
+            case RESOLVED -> "resolved";
+            default -> request.getStatus().name().toLowerCase();
+        };
+        StringBuilder body = new StringBuilder()
+                .append("Hi ").append(request.getTenant().getFullName()).append(",\n\n")
+                .append("Your maintenance request \"").append(request.getTitle()).append("\" for unit ")
+                .append(request.getUnit().getUnitNumber()).append(", ")
+                .append(request.getUnit().getProperty().getName()).append(" is now ").append(status).append(".\n");
+        if (request.getResolutionNote() != null) {
+            body.append("\nNote from your property manager:\n").append(request.getResolutionNote()).append("\n");
+        }
+        body.append("\nLeaseLedger");
+        return new Notification(
+                "maintenance-" + request.getId() + "-" + request.getStatus().name().toLowerCase(),
+                NotificationType.MAINTENANCE_UPDATED,
+                request.getTenant().getEmail(),
+                request.getTenant().getFullName(),
+                "Maintenance update: " + request.getTitle(),
+                body.toString());
     }
 
     /** Loads a request only for its tenant or its manager. Anyone else gets 404. Used by the photo service too. */
