@@ -1,5 +1,7 @@
 package com.leaseledger.lease;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,4 +29,7 @@ public interface LeaseRepository extends JpaRepository<Lease, Long> {
 
     @Query(WITH_DETAILS + "where l.id = :id")
     Optional<Lease> findWithDetailsById(Long id);
+
+    @Query(WITH_DETAILS + "where l.status = com.leaseledger.lease.LeaseStatus.ACTIVE and l.endDate < :today")
+    List<Lease> findActiveEndedBefore(LocalDate today);
 }

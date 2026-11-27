@@ -86,6 +86,11 @@ public class Lease {
         this.terminatedOn = on;
     }
 
+    /** The lease ran its full term. */
+    public void end() {
+        this.status = LeaseStatus.ENDED;
+    }
+
     public Long getId() {
         return id;
     }
