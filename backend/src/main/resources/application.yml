@@ -15,16 +15,36 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  task:
+    scheduling:
+      pool:
+        # The queue consumer blocks while long polling; extra threads keep the other jobs on time.
+        size: 4
 
 leaseledger:
   # Business time zone: decides what "today" is for due dates and overdue checks.
   time-zone: ${LEASELEDGER_TIME_ZONE:Asia/Dubai}
-  storage:
-    bucket: ${LEASELEDGER_S3_BUCKET:leaseledger-local}
+  aws:
     # me-central-1 is the AWS region in the UAE.
     region: ${AWS_REGION:me-central-1}
-    # Blank means real AWS S3. Set to http://localhost:4566 to use the local emulator.
-    endpoint: ${LEASELEDGER_S3_ENDPOINT:}
+    # Blank means real AWS. Set to http://localhost:4566 to send S3 and SQS calls to LocalStack.
+    endpoint: ${LEASELEDGER_AWS_ENDPOINT:}
+  storage:
+    bucket: ${LEASELEDGER_S3_BUCKET:leaseledger-local}
+  notifications:
+    # Off by default: when on, the app needs an SQS queue. Notifications are still written
+    # to the outbox table either way, and go out once this is switched on.
+    enabled: ${LEASELEDGER_NOTIFICATIONS_ENABLED:false}
+    queue-url: ${LEASELEDGER_SQS_QUEUE_URL:}
+    from: ${LEASELEDGER_MAIL_FROM:no-reply@leaseledger.local}
+    # Long polling: one receive call waits up to this long for a message instead of returning empty.
+    receive-wait-seconds: 20
+    publish-interval-ms: 5000
+  jobs:
+    # Turns all scheduled jobs on or off. Tests switch it off and call the jobs directly.
+    enabled: true
+    rent-reminders-cron: "0 0 9 * * *"
+    lease-expiry-cron: "0 5 0 * * *"
   jwt:
     # Base64-encoded key of at least 32 bytes. No default here on purpose:
     # the app must fail to start rather than run with a guessable secret.
@@ -36,3 +56,10 @@ management:
     web:
       exposure:
         include: health
+  health:
+    # Spring Boot adds a mail-server check to /actuator/health when mail is configured.
+    # A load balancer reads that endpoint to decide whether to keep sending traffic, so
+    # a slow mail server would take the whole API out of service. Email is not needed to
+    # serve requests: if it is down, notifications wait in the queue.
+    mail:
+      enabled: false

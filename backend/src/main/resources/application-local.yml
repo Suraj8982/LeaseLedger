@@ -1,15 +1,21 @@
 # "local" profile: in-memory H2 in PostgreSQL compatibility mode, so the app and
 # the tests run with no Docker and no installed database. Data is lost on restart.
 spring:
+  mail:
+    # Mailpit from docker-compose.yml catches every email; read them at http://localhost:8025
+    host: localhost
+    port: 1025
   datasource:
     url: jdbc:h2:mem:leaseledger;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
     username: sa
     password:
 
 leaseledger:
-  storage:
-    # The S3 emulator from docker-compose.yml. Only photo upload needs it to be running.
+  aws:
+    # LocalStack from docker-compose.yml. Only photo upload and notifications need it running.
     endpoint: http://localhost:4566
+  notifications:
+    queue-url: http://localhost:4566/000000000000/leaseledger-notifications
   jwt:
     # Development-only key. Never used outside the local profile.
     secret: bG9jYWwtZGV2LW9ubHktc2VjcmV0LWRvLW5vdC11c2UtaW4tcHJvZHVjdGlvbg==

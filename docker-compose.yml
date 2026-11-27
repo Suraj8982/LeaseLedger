@@ -1,17 +1,24 @@
 # Local stand-ins for the AWS services the app uses. Requires Docker.
 #   docker compose up -d
 services:
-  # Emulates AWS S3 on http://localhost:4566 so photo upload works with no AWS account.
+  # Emulates AWS S3 and SQS on http://localhost:4566, so uploads and notifications work with no AWS account.
   # Pinned to a version that needs no sign-up or licence key.
   localstack:
     image: localstack/localstack:3.8.1
     environment:
-      SERVICES: s3
+      SERVICES: s3,sqs
     ports:
       - "4566:4566"
     volumes:
-      # Scripts in this folder run once the emulator is ready: they create the bucket.
+      # Scripts in this folder run once the emulator is ready: they create the bucket and queues.
       - ./localstack:/etc/localstack/init/ready.d
+
+  # Catches every email the app sends; nothing reaches a real inbox. Read them at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.20.4
+    ports:
+      - "1025:1025"
+      - "8025:8025"
 
   postgres:
     image: postgres:16

@@ -18,10 +18,14 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /** Shared setup and helpers for tests that drive the API over HTTP. */
-@SpringBootTest
+@SpringBootTest(properties = {
+        // Jobs are called directly by tests instead of firing on a timer.
+        "leaseledger.jobs.enabled=false",
+        // Creates the publisher and consumer; the fakes below replace SQS and SMTP.
+        "leaseledger.notifications.enabled=true"})
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
-@Import(FakeFileStorage.class)
+@Import({FakeFileStorage.class, FakeMessageQueue.class, FakeEmailSender.class})
 public abstract class ApiTestBase {
 
     @Autowired
