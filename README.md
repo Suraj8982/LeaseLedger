@@ -4,7 +4,7 @@ A rent and property management backend. Property managers list their buildings a
 
 I built it around how renting works in the UAE, where a year's rent is agreed up front and usually paid in one to twelve post-dated cheques. Somebody has to work out the schedule, know which payments have cleared, and chase the ones that haven't. That is the job this does.
 
-**Status:** work in progress. The backend API below is built and tested. The React frontend, the reminder worker and the AWS deployment are not done yet; see [Roadmap](#roadmap).
+**Status:** work in progress. The backend API and the notification worker are built and tested. The React frontend and the AWS deployment are not done yet; see [Roadmap](#roadmap).
 
 ## What works today
 
@@ -14,6 +14,8 @@ I built it around how renting works in the UAE, where a year's rent is agreed up
 - Record payments, filter invoices by pending / overdue / paid, end a lease early
 - Tenants raise maintenance requests; managers move them through open → in progress → resolved
 - Photos upload straight from the client to S3 using presigned URLs
+- Tenants get emails before rent is due, weekly while it's overdue, when their lease ends, and when a maintenance request is updated
+- Leases past their end date are closed automatically and the unit freed
 
 ## Parts I'd point a reviewer at
 
@@ -24,6 +26,8 @@ I built it around how renting works in the UAE, where a year's rent is agreed up
 **Uploads that don't go through the API.** The server signs a short-lived URL for one specific object key and the client PUTs the file to S3 itself. The server then asks S3 whether the file really exists and how big it is before saving anything, because "I uploaded it" from a client isn't evidence. See [`MaintenancePhotoService`](backend/src/main/java/com/leaseledger/maintenance/MaintenancePhotoService.java).
 
 **Manager A can't read manager B's data.** A role check isn't enough when two users share a role. Every lookup includes the owner in the query itself, and someone else's record returns 404, not 403, so ids can't be probed.
+
+**Emails that can't be lost or doubled.** A status change and the email about it are written in the same database transaction (an outbox table), then moved to SQS by a background publisher. The worker records what it has sent, so a message the queue delivers twice is emailed once, and a message that can't be sent stays on the queue and is retried. I checked the retry against the real queue by stopping the mail server mid-run. See [docs/05](docs/05-reminders-and-notifications.md).
 
 **What broke on real PostgreSQL.** The tests were green on in-memory H2. The first run against PostgreSQL in Docker couldn't even connect: the driver sends the JVM's time zone name, Windows calls India `Asia/Calcutta`, and PostgreSQL 16 rejects that legacy name. The app now runs in UTC and keeps a separate, configured clock for business dates. Details in [docs/04](docs/04-maintenance-and-file-uploads.md).
 
@@ -39,9 +43,11 @@ flowchart LR
     end
     repo --> pg[(PostgreSQL)]
     svc -->|sign URLs, check uploads| s3
+    pg -.->|outbox publisher| sqs[[SQS queue]]
+    sqs --> worker[Notification worker] --> mail[Mail server]
 ```
 
-One deployable service, split into feature packages (`auth`, `user`, `property`, `lease`, `maintenance`, `storage`). I chose that over microservices deliberately: creating a lease has to update the unit and write a dozen invoices atomically, which is one database transaction here and a saga anywhere else. The piece that genuinely benefits from being separate, sending reminders, will be a queue consumer.
+One deployable service, split into feature packages (`auth`, `user`, `property`, `lease`, `maintenance`, `storage`). I chose that over microservices deliberately: creating a lease has to update the unit and write a dozen invoices atomically, which is one database transaction here and a saga anywhere else. The piece that genuinely benefits from being separate, sending email, sits behind a queue and can run as its own process.
 
 ## Stack
 
@@ -49,7 +55,8 @@ One deployable service, split into feature packages (`auth`, `user`, `property`,
 |---|---|
 | Language / framework | Java 17, Spring Boot 3.4, Spring Security, Spring Data JPA |
 | Database | PostgreSQL 16, schema managed with Flyway |
-| Storage | AWS S3 (SDK v2), LocalStack for local development |
+| AWS | S3 and SQS (SDK v2), LocalStack for local development |
+| Email | Spring Mail over SMTP, Mailpit for local development |
 | Tests | JUnit 5, MockMvc, Testcontainers |
 | Tooling | Maven, Docker Compose |
 
@@ -64,7 +71,7 @@ cd backend
 mvn spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-**With PostgreSQL and a local S3.**
+**With PostgreSQL, a local S3 and SQS, and a mail catcher.**
 
 ```bash
 docker compose up -d
@@ -75,9 +82,14 @@ Then start the app without a profile, with these set:
 | Variable | Value |
 |---|---|
 | `LEASELEDGER_JWT_SECRET` | Base64 string of at least 32 bytes (`openssl rand -base64 32`) |
-| `LEASELEDGER_S3_ENDPOINT` | `http://localhost:4566` |
+| `LEASELEDGER_AWS_ENDPOINT` | `http://localhost:4566` |
+| `LEASELEDGER_NOTIFICATIONS_ENABLED` | `true` (optional: sends email) |
+| `LEASELEDGER_SQS_QUEUE_URL` | `http://localhost:4566/000000000000/leaseledger-notifications` |
+| `SPRING_MAIL_HOST` / `SPRING_MAIL_PORT` | `localhost` / `1025` |
 
-**Against a real S3 bucket.** Leave `LEASELEDGER_S3_ENDPOINT` unset, set `LEASELEDGER_S3_BUCKET` and `AWS_REGION`, and have AWS credentials available the usual way (`aws configure`, or an instance role). No keys go in this repo.
+Emails show up in Mailpit at http://localhost:8025.
+
+**Against a real S3 bucket.** Leave `LEASELEDGER_AWS_ENDPOINT` unset, set `LEASELEDGER_S3_BUCKET` and `AWS_REGION`, and have AWS credentials available the usual way (`aws configure`, or an instance role). No keys go in this repo.
 
 A first request:
 
@@ -109,7 +121,7 @@ cd backend
 mvn test
 ```
 
-56 tests. Most drive the whole application over HTTP against an in-memory database. The S3 test starts LocalStack in Docker through Testcontainers and is skipped if Docker isn't running. To run the suite against the PostgreSQL container instead:
+75 tests. Most drive the whole application over HTTP against an in-memory database. The S3 and SQS tests start LocalStack in Docker through Testcontainers and are skipped if Docker isn't running. To run the suite against the PostgreSQL container instead:
 
 ```bash
 mvn test -Dspring.datasource.url=jdbc:postgresql://localhost:5432/leaseledger \
@@ -122,7 +134,7 @@ mvn test -Dspring.datasource.url=jdbc:postgresql://localhost:5432/leaseledger \
 - [x] Properties and units
 - [x] Leases, rent schedules, invoices
 - [x] Maintenance requests with photo upload
-- [ ] Rent reminders through SQS and a worker; closing leases that reach their end date
+- [x] Rent reminders through SQS and a worker; closing leases that reach their end date
 - [ ] React app: manager dashboard and tenant portal
 - [ ] CI pipeline and AWS deployment (EC2, RDS)
 - [ ] Card payments for invoices
@@ -134,9 +146,9 @@ Things I know are missing or simplified, so nobody has to find them the hard way
 - No refresh tokens or logout; access tokens live for 60 minutes.
 - Anyone can register as a manager. A real product would invite or approve them.
 - Payments are recorded by hand. No partial payments, no reversing a mistake.
-- A lease past its end date isn't closed automatically yet, so the unit stays occupied.
+- The outbox publisher and the scheduled jobs assume a single running instance.
 - Uploaded files are trusted to be the type they claim; the bytes aren't inspected.
-- S3 behaviour is tested against LocalStack, which doesn't enforce bucket access rules.
+- S3 and SQS are tested against LocalStack, which doesn't enforce bucket access rules; email only against Mailpit.
 
 ## Design notes
 
@@ -146,3 +158,4 @@ Longer write-ups of the decisions in each part, including the trade-offs:
 2. [Properties and units](docs/02-properties-and-units.md)
 3. [Leases and invoices](docs/03-leases-and-invoices.md)
 4. [Maintenance and file uploads](docs/04-maintenance-and-file-uploads.md)
+5. [Reminders and notifications](docs/05-reminders-and-notifications.md)
