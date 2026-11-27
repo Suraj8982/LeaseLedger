@@ -2,6 +2,8 @@ package com.leaseledger.storage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.leaseledger.config.AwsConfig;
+import com.leaseledger.config.AwsProperties;
 import com.leaseledger.storage.FileStorage.StoredFile;
 import com.leaseledger.storage.FileStorage.UploadUrl;
 import java.net.URI;
@@ -46,14 +48,13 @@ class S3FileStorageTest {
 
     @BeforeAll
     static void connect() {
-        var properties = new StorageProperties(
-                BUCKET, LOCALSTACK.getRegion(), LOCALSTACK.getEndpointOverride(Service.S3).toString());
+        var aws = new AwsProperties(LOCALSTACK.getRegion(), LOCALSTACK.getEndpointOverride(Service.S3).toString());
         var config = new StorageConfig();
-        var credentials = config.awsCredentials(properties);
-        s3 = config.s3Client(properties, credentials);
-        presigner = config.s3Presigner(properties, credentials);
+        var credentials = AwsConfig.credentialsFor(aws);
+        s3 = config.s3Client(aws, credentials);
+        presigner = config.s3Presigner(aws, credentials);
         s3.createBucket(b -> b.bucket(BUCKET));
-        storage = new S3FileStorage(s3, presigner, properties);
+        storage = new S3FileStorage(s3, presigner, new StorageProperties(BUCKET));
     }
 
     @AfterAll
