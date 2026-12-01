@@ -2,6 +2,7 @@ package com.leaseledger.config;
 
 import com.leaseledger.security.JwtAuthFilter;
 import com.leaseledger.security.JwtService;
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -28,6 +29,12 @@ public class SecurityConfig {
                 // No HTTP session. Every request must prove who it is with its token.
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // After a request is rejected (403, 404...), the servlet container
+                        // forwards it internally to /error to write the response body. That
+                        // forward is anonymous (the JWT filter does not run again), so if it
+                        // also needed a login, every 403 would be rewritten as 401.
+                        // See ForbiddenOverRealHttpTest.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
                         .anyRequest().authenticated())
