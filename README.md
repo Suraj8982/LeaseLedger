@@ -31,6 +31,8 @@ I built it around how renting works in the UAE, where a year's rent is agreed up
 
 **What broke on real PostgreSQL.** The tests were green on in-memory H2. The first run against PostgreSQL in Docker couldn't even connect: the driver sends the JVM's time zone name, Windows calls India `Asia/Calcutta`, and PostgreSQL 16 rejects that legacy name. The app now runs in UTC and keeps a separate, configured clock for business dates. Details in [docs/04](docs/04-maintenance-and-file-uploads.md).
 
+**What the tests missed and a person didn't.** Testing by hand against the running app, a tenant calling a manager-only endpoint got 401 instead of 403. The automated tests use MockMvc, which skips the real server's internal forward to `/error`; that forward ran without the user's login and was rejected. [`ForbiddenOverRealHttpTest`](backend/src/test/java/com/leaseledger/security/ForbiddenOverRealHttpTest.java) now checks status codes through a real HTTP server.
+
 ## Architecture
 
 ```mermaid
@@ -114,6 +116,8 @@ Send the returned `accessToken` as `Authorization: Bearer <token>` on everything
 
 Errors come back as RFC 9457 problem details. Lists are paginated with `page` and `size`.
 
+To try every endpoint, import [`postman/LeaseLedger.postman_collection.json`](postman/LeaseLedger.postman_collection.json) into Postman. The requests run in order, save the ids and tokens the next ones need, and check each response. [docs/manual-testing.md](docs/manual-testing.md) walks through it, including checking S3, SQS and the emails.
+
 ## Tests
 
 ```bash
@@ -121,7 +125,7 @@ cd backend
 mvn test
 ```
 
-75 tests. Most drive the whole application over HTTP against an in-memory database. The S3 and SQS tests start LocalStack in Docker through Testcontainers and are skipped if Docker isn't running. To run the suite against the PostgreSQL container instead:
+77 tests. Most drive the whole application over HTTP against an in-memory database. The S3 and SQS tests start LocalStack in Docker through Testcontainers and are skipped if Docker isn't running. To run the suite against the PostgreSQL container instead:
 
 ```bash
 mvn test -Dspring.datasource.url=jdbc:postgresql://localhost:5432/leaseledger \
