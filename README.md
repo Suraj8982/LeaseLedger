@@ -4,7 +4,7 @@ A rent and property management backend. Property managers list their buildings a
 
 I built it around how renting works in the UAE, where a year's rent is agreed up front and usually paid in one to twelve post-dated cheques. Somebody has to work out the schedule, know which payments have cleared, and chase the ones that haven't. That is the job this does.
 
-**Status:** work in progress. The backend API and the notification worker are built and tested. The React frontend and the AWS deployment are not done yet; see [Roadmap](#roadmap).
+**Status:** work in progress. The backend API and the notification worker are built and tested. The React frontend is partly built (login, and the manager's properties and units); the rest of it and the AWS deployment are next. See [Roadmap](#roadmap).
 
 ## What works today
 
@@ -60,7 +60,8 @@ One deployable service, split into feature packages (`auth`, `user`, `property`,
 | AWS | S3 and SQS (SDK v2), LocalStack for local development |
 | Email | Spring Mail over SMTP, Mailpit for local development |
 | Tests | JUnit 5, MockMvc, Testcontainers |
-| Tooling | Maven, Docker Compose |
+| Frontend | React 19, TypeScript, Vite, React Router, TanStack Query |
+| Tooling | Maven, npm, Docker Compose |
 
 ## Running it
 
@@ -93,7 +94,17 @@ Emails show up in Mailpit at http://localhost:8025.
 
 **Against a real S3 bucket.** Leave `LEASELEDGER_AWS_ENDPOINT` unset, set `LEASELEDGER_S3_BUCKET` and `AWS_REGION`, and have AWS credentials available the usual way (`aws configure`, or an instance role). No keys go in this repo.
 
-A first request:
+**The web app.** With the API running:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Then open http://localhost:5173 and create a manager account.
+
+A first request to the API directly:
 
 ```bash
 curl -X POST localhost:8080/api/auth/register -H "Content-Type: application/json" \
@@ -125,7 +136,7 @@ cd backend
 mvn test
 ```
 
-77 tests. Most drive the whole application over HTTP against an in-memory database. The S3 and SQS tests start LocalStack in Docker through Testcontainers and are skipped if Docker isn't running. To run the suite against the PostgreSQL container instead:
+80 tests. Most drive the whole application over HTTP against an in-memory database. The S3 and SQS tests start LocalStack in Docker through Testcontainers and are skipped if Docker isn't running. To run the suite against the PostgreSQL container instead:
 
 ```bash
 mvn test -Dspring.datasource.url=jdbc:postgresql://localhost:5432/leaseledger \
@@ -139,7 +150,7 @@ mvn test -Dspring.datasource.url=jdbc:postgresql://localhost:5432/leaseledger \
 - [x] Leases, rent schedules, invoices
 - [x] Maintenance requests with photo upload
 - [x] Rent reminders through SQS and a worker; closing leases that reach their end date
-- [ ] React app: manager dashboard and tenant portal
+- [ ] React app: manager dashboard and tenant portal (login, properties and units done)
 - [ ] CI pipeline and AWS deployment (EC2, RDS)
 - [ ] Card payments for invoices
 
@@ -163,3 +174,4 @@ Longer write-ups of the decisions in each part, including the trade-offs:
 3. [Leases and invoices](docs/03-leases-and-invoices.md)
 4. [Maintenance and file uploads](docs/04-maintenance-and-file-uploads.md)
 5. [Reminders and notifications](docs/05-reminders-and-notifications.md)
+6. [Frontend](docs/06-frontend.md)
