@@ -40,6 +40,9 @@ leaseledger:
     # Long polling: one receive call waits up to this long for a message instead of returning empty.
     receive-wait-seconds: 20
     publish-interval-ms: 5000
+  cors:
+    # Web origins allowed to call the API from a browser, comma-separated.
+    allowed-origins: ${LEASELEDGER_CORS_ORIGINS:http://localhost:5173}
   jobs:
     # Turns all scheduled jobs on or off. Tests switch it off and call the jobs directly.
     enabled: true
