@@ -10,8 +10,20 @@ export function Layout() {
         <span className="brand">LeaseLedger</span>
         {user && (
           <nav>
-            {user.role === 'MANAGER' && <NavLink to="/properties">Properties</NavLink>}
-            {user.role === 'TENANT' && <NavLink to="/my-leases">My leases</NavLink>}
+            {user.role === 'MANAGER' && (
+              <>
+                <NavLink to="/properties">Properties</NavLink>
+                <NavLink to="/leases">Leases</NavLink>
+                <NavLink to="/payments">Payments</NavLink>
+              </>
+            )}
+            {user.role === 'TENANT' && (
+              <>
+                <NavLink to="/my-leases">My leases</NavLink>
+                <NavLink to="/payments">Payments</NavLink>
+              </>
+            )}
+            <NavLink to="/maintenance">Maintenance</NavLink>
           </nav>
         )}
         {user && (
