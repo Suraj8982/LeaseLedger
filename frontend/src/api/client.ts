@@ -1,4 +1,4 @@
-import { getToken, setToken } from '../auth/session';
+import { getToken, markSessionExpired, setToken } from '../auth/session';
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 
@@ -42,6 +42,7 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
   if (response.status === 401 && token) {
     // The token expired or the server's secret changed. Dropping it sends the user back
     // to the login page (see AuthContext) instead of showing errors on every screen.
+    markSessionExpired();
     setToken(null);
     throw new ApiError(401, 'Your session has expired. Please log in again.');
   }

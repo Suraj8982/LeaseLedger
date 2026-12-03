@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { wasSessionExpired } from '../auth/session';
 import { Field } from '../components/Field';
 
 export function LoginPage() {
@@ -12,6 +13,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [expired] = useState(wasSessionExpired);
 
   if (user) return <Navigate to={from} replace />;
 
@@ -32,6 +34,7 @@ export function LoginPage() {
   return (
     <div className="auth-card">
       <h1>Log in</h1>
+      {expired && <p className="notice">Your session expired. Please log in again.</p>}
       <form onSubmit={submit}>
         <Field label="Email" name="email" type="email" autoComplete="email" required
                value={email} onChange={e => setEmail(e.target.value)} />
