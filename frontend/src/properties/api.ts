@@ -21,10 +21,11 @@ export function useProperty(id: number) {
   return useQuery({ queryKey: keys.one(id), queryFn: () => api<Property>('GET', `/api/properties/${id}`) });
 }
 
-export function useUnits(propertyId: number) {
+export function useUnits(propertyId: number, enabled = true) {
   return useQuery({
     queryKey: keys.units(propertyId),
     queryFn: () => api<Unit[]>('GET', `/api/properties/${propertyId}/units`),
+    enabled,
   });
 }
 

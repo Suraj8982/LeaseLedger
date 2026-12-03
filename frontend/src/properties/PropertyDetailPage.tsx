@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { Field } from '../components/Field';
+import { StatusBadge } from '../components/StatusBadge';
 import { formatAed } from '../format';
 import { useAddUnit, useDeleteProperty, useDeleteUnit, useProperty, useUnits, type UnitInput } from './api';
 
@@ -66,7 +67,7 @@ export function PropertyDetailPage() {
                 <td>{u.unitNumber}</td>
                 <td className="num">{u.bedrooms}</td>
                 <td className="num">{formatAed(u.monthlyRent)}</td>
-                <td><span className={`status status-${u.status.toLowerCase()}`}>{u.status.toLowerCase()}</span></td>
+                <td><StatusBadge status={u.status} /></td>
                 <td className="num">
                   {u.status !== 'OCCUPIED' && (
                     <button className="link danger" onClick={() => deleteUnit.mutate(u.id)}>Delete</button>

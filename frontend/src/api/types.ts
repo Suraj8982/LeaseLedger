@@ -69,3 +69,65 @@ export interface Lease {
   tenantName: string;
   tenantEmail: string;
 }
+
+export interface LeaseDetail {
+  lease: Lease;
+  invoices: Invoice[];
+}
+
+export type InvoiceType = 'RENT' | 'DEPOSIT';
+export type InvoiceStatus = 'PENDING' | 'PAID' | 'CANCELLED';
+/** The filters GET /api/invoices accepts. OVERDUE is computed by the server, not stored. */
+export type InvoiceFilter = 'ALL' | 'PENDING' | 'OVERDUE' | 'PAID' | 'CANCELLED';
+
+export interface Invoice {
+  id: number;
+  leaseId: number;
+  type: InvoiceType;
+  sequenceNo: number;
+  dueDate: string;
+  amount: number;
+  status: InvoiceStatus;
+  overdue: boolean;
+  paidAt: string | null;
+  paymentReference: string | null;
+}
+
+export type MaintenanceStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CANCELLED';
+export type MaintenancePriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+
+export interface MaintenanceRequest {
+  id: number;
+  title: string;
+  description: string;
+  priority: MaintenancePriority;
+  status: MaintenanceStatus;
+  resolutionNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+  unitId: number;
+  unitNumber: string;
+  propertyName: string;
+  tenantId: number;
+  tenantName: string;
+}
+
+export interface Photo {
+  id: number;
+  contentType: string;
+  sizeBytes: number;
+  /** Signed S3 link, valid for 10 minutes. Refetch the request for a fresh one. */
+  viewUrl: string;
+}
+
+export interface MaintenanceDetail {
+  request: MaintenanceRequest;
+  photos: Photo[];
+}
+
+export interface UploadUrl {
+  objectKey: string;
+  uploadUrl: string;
+  contentType: string;
+  expiresInSeconds: number;
+}
