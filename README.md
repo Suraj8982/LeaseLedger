@@ -4,7 +4,7 @@ A rent and property management backend. Property managers list their buildings a
 
 I built it around how renting works in the UAE, where a year's rent is agreed up front and usually paid in one to twelve post-dated cheques. Somebody has to work out the schedule, know which payments have cleared, and chase the ones that haven't. That is the job this does.
 
-**Status:** work in progress. The backend API and the notification worker are built and tested. The React frontend is partly built (login, and the manager's properties and units); the rest of it and the AWS deployment are next. See [Roadmap](#roadmap).
+**Status:** work in progress. The backend API, the notification worker and the React web app are built and tested. The AWS deployment is next. See [Roadmap](#roadmap).
 
 ## What works today
 
@@ -150,7 +150,7 @@ mvn test -Dspring.datasource.url=jdbc:postgresql://localhost:5432/leaseledger \
 - [x] Leases, rent schedules, invoices
 - [x] Maintenance requests with photo upload
 - [x] Rent reminders through SQS and a worker; closing leases that reach their end date
-- [ ] React app: manager dashboard and tenant portal (login, properties and units done)
+- [x] React app: manager dashboard and tenant portal
 - [ ] CI pipeline and AWS deployment (EC2, RDS)
 - [ ] Card payments for invoices
 

@@ -1,15 +1,22 @@
-# Milestone 6: the React frontend (part 1)
+# Milestone 6: the React frontend
 
-A browser app for managers and tenants, talking to the same API that Postman did. Part 1 is the foundation: the project setup, logging in, keeping the session, sending each role to its own pages, and the manager's properties and units screens. Part 2 adds leases, invoices, payments and maintenance.
+A browser app for managers and tenants, talking to the same API that Postman did. Part 1 built the foundation: the project setup, logging in, keeping the session, sending each role to its own pages, and the manager's properties and units screens. Part 2 added leases, payments and maintenance, including photo upload from the browser.
 
-## What exists after part 1
+## The pages
 
 | Page | Who | What it does |
 |---|---|---|
 | `/login`, `/register` | Anyone | Log in, or create a manager or tenant account |
 | `/properties` | Manager | Properties with unit and vacancy counts; add a property |
 | `/properties/:id` | Manager | A property's units; add or delete a unit; delete the property |
-| `/my-leases` | Tenant | The tenant's leases |
+| `/leases` | Manager | All leases, with tenant, term, rent and status |
+| `/leases/new` | Manager | Create a lease: pick a vacant unit, the tenant's email, start date, term, number of payments and deposit |
+| `/leases/:id` | Both | The payment schedule with paid, outstanding and overdue totals. Manager: record a payment, end the lease early. Tenant: report a problem |
+| `/payments` | Both | Invoices filtered by overdue, to pay, paid, cancelled or all, a page at a time. Manager can record payments here too |
+| `/maintenance` | Both | Requests filtered by status. Tenant: report a new one |
+| `/maintenance/new` | Tenant | Describe the problem and its urgency |
+| `/maintenance/:id` | Both | The request and its photos. Manager: start work, resolve with a note. Tenant: add photos, cancel while open |
+| `/my-leases` | Tenant | The tenant's leases, each linking to its payment schedule |
 
 ## Stack
 
@@ -35,7 +42,9 @@ frontend/src
 ├── components/           Layout (top bar), Field (labelled input with its error)
 ├── pages/                Login and Register
 ├── properties/           manager pages, and their API hooks in api.ts
-└── tenant/               tenant pages
+├── leases/               leases, invoices and payments, shared by both roles
+├── maintenance/          maintenance requests and photo upload
+└── tenant/               the tenant's lease list
 ```
 
 Grouped by feature, like the backend's packages.
@@ -88,6 +97,34 @@ After a change (adding a unit, say), the code **invalidates** `['properties']`. 
 
 Client errors (400 to 499) are not retried, because asking again won't change a 403 or 404. A network failure is retried once.
 
+## One page, two roles
+
+Lease detail, payments and maintenance are single pages used by both roles, like the API endpoints behind them. The page asks the same endpoint; the server decides what comes back (a manager's leases or a tenant's own) and what is allowed. The page only decides which **buttons** to show: "Record payment" and "End lease early" for the manager, "Report a problem" for the tenant. If a tenant forced the button to appear, the API would still answer 403.
+
+## Uploading a photo from the browser
+
+`useUploadPhoto` in `maintenance/api.ts` runs the same three steps as in docs/04, now from the browser:
+
+1. `POST .../photos/upload-url` to the API, with the file's type. The answer is a signed S3 URL.
+2. `PUT` the file straight to that URL with plain `fetch`. **No `Authorization` header:** the signature in the URL is the permission, and the API's token would mean nothing to S3.
+3. `POST .../photos` with the object key, so the API checks the file in S3 and records it.
+
+Step 2 is a cross-origin request from the app to the bucket, so the **bucket** needs a CORS rule allowing the app's origin and `PUT`, just as the API needed one. That is the rule set up in the S3 console earlier (and by `localstack/create-bucket.sh` locally). The browser sends its preflight to S3, not to the API.
+
+The page checks the file's type and size (JPEG, PNG or WebP, up to 5 MB) before uploading, so the user gets an instant answer. The server still checks both itself: the browser's check is for speed, the server's is for safety.
+
+Photos are shown with their signed `viewUrl`. Those links expire after 10 minutes; reopening the page fetches fresh ones.
+
+## Keeping screens in step after a change
+
+Some actions change data shown on several screens. Recording a payment changes the lease's totals, the payments list and its filters; creating or ending a lease changes unit vacancy on the properties pages. So those actions invalidate every related cache (`leases`, `invoices`, `properties`), and whichever screens are open refetch. The alternative, updating each cached list by hand, is faster but easy to get wrong; refetching is simple and correct.
+
+## A bug React's Strict Mode caught
+
+After an expired session, the login page should say why. The first version read a "session expired" flag and cleared it in the same step, inside an effect. In development, React's Strict Mode deliberately runs every effect twice, to expose effects that aren't safe to repeat. Mine wasn't: the first run cleared the flag and showed the message, and the second found nothing and hid it again. It was caught while testing in the browser.
+
+The fix: reading the flag no longer clears it. Logging in again clears it, which happens exactly once. The general rule: an effect should be safe to run twice. If it changes something, it should be setting state to a value, not consuming something that can only be consumed once.
+
 ## Money and dates
 
 - Amounts are formatted with `Intl.NumberFormat('en-AE', { currency: 'AED' })`: `AED 8,500.00`.
@@ -97,7 +134,14 @@ Client errors (400 to 499) are not retried, because asking again won't change a 
 
 - `npm run build` type-checks every file and builds the production bundle.
 - `CorsTest` on the backend.
-- **By hand in a browser**, with both servers running:
+- **By hand in a browser (part 2)**, with the API, the app and LocalStack running:
+  - **Manager:** created a lease through the form (monthly, started 40 days earlier, with a deposit); the schedule showed the deposit and two payments overdue (AED 22,000). Recorded the deposit with a cheque reference; totals updated to paid 5,000 and overdue 17,000. The payments page's overdue filter listed exactly the two late payments.
+  - **Tenant:** saw the same schedule without payment buttons; reported a problem; added a photo, which went from the browser straight to S3 (preflight and PUT both succeeded) and appeared on the page.
+  - **Manager:** moved the request to in progress, resolved it with a note, and saw the tenant's photo. Ended the lease early: future payments were cancelled, the two overdue ones stayed owed, and the unit became vacant again.
+  - **Expired session:** after a corrupted token, the login page explained why (once the Strict Mode bug above was fixed); logging in again cleared the message.
+  - **Mobile:** the lease page at phone width, with the table scrolling sideways.
+  - The browser tools can't pick a file in a file dialog, so the test photo was handed to the page's file input from the browser console; the upload itself was the app's own code.
+- **By hand in a browser (part 1)**, with both servers running:
   - **Logged out:** redirected to login.
   - **Manager:** registered; added a property, which appeared in the list without a reload; added a unit with rent 0, and the API's message appeared under the rent field; added a valid unit, shown as `AED 8,500.00`; a duplicate unit number was refused with the API's message.
   - **Corrupted token:** the stored token was overwritten and the page reloaded, sending the user back to login with the token removed.
@@ -121,9 +165,9 @@ and open http://localhost:5173. To point the app at another API address, copy `f
 
 ## Known limitations
 
-- **Leases, invoices, payments and maintenance** have no screens yet. That is part 2.
 - **No refresh tokens.** After 60 minutes the user has to log in again.
-- **No message on the login page after an expired session.** The user is redirected without being told why.
-- **No pagination controls.** The properties page asks for up to 100.
-- **Deleting a property uses the browser's own `confirm()` dialog.**
+- **Lists other than payments aren't paginated.** Properties and leases ask for up to 100, maintenance for 50.
+- **Ending a lease and cancelling a request use the browser's `confirm()` dialog.**
+- **Photos can't be deleted**, matching the API.
+- **Wide tables scroll sideways on phones** rather than reflowing into cards.
 - **No automated UI tests.** Vitest and Testing Library would be the usual next step.
