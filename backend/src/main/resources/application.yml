@@ -1,5 +1,12 @@
 # Default profile: PostgreSQL. Every environment-specific value comes from an
 # environment variable, so the same jar runs locally, in Docker and on AWS.
+server:
+  # Hosting platforms such as Render tell the app which port to listen on through PORT.
+  port: ${PORT:8080}
+  # Platforms put a proxy in front of the app; trust its X-Forwarded-* headers so the
+  # app knows the original request was HTTPS.
+  forward-headers-strategy: framework
+
 spring:
   application:
     name: leaseledger
