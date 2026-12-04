@@ -63,7 +63,7 @@ One deployable service, split into feature packages (`auth`, `user`, `property`,
 | Email | Spring Mail over SMTP, Mailpit for local development |
 | Tests | JUnit 5, MockMvc, Testcontainers |
 | Frontend | React 19, TypeScript, Vite, React Router, TanStack Query |
-| Tooling | Maven, npm, Docker Compose, GitHub Actions |
+| Tooling | Maven, npm, Docker, Docker Compose, GitHub Actions |
 
 ## Running it
 
@@ -154,7 +154,7 @@ mvn test -Dspring.datasource.url=jdbc:postgresql://localhost:5432/leaseledger \
 - [x] Rent reminders through SQS and a worker; closing leases that reach their end date
 - [x] React app: manager dashboard and tenant portal
 - [x] CI pipeline (GitHub Actions)
-- [ ] AWS deployment (EC2, RDS, S3 and CloudFront)
+- [ ] Live deployment: web app on S3 and CloudFront, API in Docker on Render, PostgreSQL on Neon (set up, not yet live)
 - [ ] Card payments for invoices
 
 ## Known gaps
