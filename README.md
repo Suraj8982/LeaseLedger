@@ -1,5 +1,7 @@
 # LeaseLedger
 
+[![CI](https://github.com/Suraj8982/LeaseLedger/actions/workflows/ci.yml/badge.svg)](https://github.com/Suraj8982/LeaseLedger/actions/workflows/ci.yml)
+
 A rent and property management backend. Property managers list their buildings and units, sign tenants onto leases, and track what has been paid. Tenants see what they owe and report maintenance problems with photos.
 
 I built it around how renting works in the UAE, where a year's rent is agreed up front and usually paid in one to twelve post-dated cheques. Somebody has to work out the schedule, know which payments have cleared, and chase the ones that haven't. That is the job this does.
@@ -61,7 +63,7 @@ One deployable service, split into feature packages (`auth`, `user`, `property`,
 | Email | Spring Mail over SMTP, Mailpit for local development |
 | Tests | JUnit 5, MockMvc, Testcontainers |
 | Frontend | React 19, TypeScript, Vite, React Router, TanStack Query |
-| Tooling | Maven, npm, Docker Compose |
+| Tooling | Maven, npm, Docker Compose, GitHub Actions |
 
 ## Running it
 
@@ -136,7 +138,7 @@ cd backend
 mvn test
 ```
 
-80 tests. Most drive the whole application over HTTP against an in-memory database. The S3 and SQS tests start LocalStack in Docker through Testcontainers and are skipped if Docker isn't running. To run the suite against the PostgreSQL container instead:
+80 tests. GitHub Actions runs all of them on every push, against a real PostgreSQL. Locally, most drive the whole application over HTTP against an in-memory database. The S3 and SQS tests start LocalStack in Docker through Testcontainers and are skipped if Docker isn't running. To run the suite against the PostgreSQL container instead:
 
 ```bash
 mvn test -Dspring.datasource.url=jdbc:postgresql://localhost:5432/leaseledger \
@@ -151,7 +153,8 @@ mvn test -Dspring.datasource.url=jdbc:postgresql://localhost:5432/leaseledger \
 - [x] Maintenance requests with photo upload
 - [x] Rent reminders through SQS and a worker; closing leases that reach their end date
 - [x] React app: manager dashboard and tenant portal
-- [ ] CI pipeline and AWS deployment (EC2, RDS)
+- [x] CI pipeline (GitHub Actions)
+- [ ] AWS deployment (EC2, RDS, S3 and CloudFront)
 - [ ] Card payments for invoices
 
 ## Known gaps
@@ -175,3 +178,4 @@ Longer write-ups of the decisions in each part, including the trade-offs:
 4. [Maintenance and file uploads](docs/04-maintenance-and-file-uploads.md)
 5. [Reminders and notifications](docs/05-reminders-and-notifications.md)
 6. [Frontend](docs/06-frontend.md)
+7. [CI and deployment](docs/07-ci-and-deployment.md)

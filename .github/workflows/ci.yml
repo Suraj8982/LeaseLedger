@@ -1,0 +1,98 @@
+# Runs on every push to main and on every pull request: all backend tests against a real
+# PostgreSQL, and a type-checked production build of the web app. A red result on a pull
+# request means "don't merge this yet".
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The workflow only reads the code. Nothing here can push, publish or change settings.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the run still going for the older one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests (PostgreSQL)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    # A throwaway PostgreSQL 16 for this run, the same version as docker-compose.yml and,
+    # later, RDS. The tests run against it instead of the in-memory H2 database.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: leaseledger
+          POSTGRES_USER: leaseledger
+          POSTGRES_PASSWORD: leaseledger
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U leaseledger"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          # Keeps downloaded Maven dependencies between runs, so later runs start faster.
+          cache: maven
+
+      # Docker is already on the runner, so the S3 and SQS tests can start LocalStack
+      # through Testcontainers exactly as they do on a laptop.
+      - name: Run tests
+        run: >-
+          mvn -B -ntp verify
+          -Dspring.datasource.url=jdbc:postgresql://localhost:5432/leaseledger
+          -Dspring.datasource.username=leaseledger
+          -Dspring.datasource.password=leaseledger
+
+      # When something fails, the detailed test reports can be downloaded from the run's page.
+      - name: Keep test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: backend/target/surefire-reports
+          retention-days: 7
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # npm ci installs exactly what package-lock.json lists, and fails if it is out of
+      # date with package.json, so the build here matches the one on a laptop.
+      - run: npm ci
+
+      # Type-checks every file, then builds the files that will be uploaded to S3.
+      - run: npm run build
