@@ -17,6 +17,11 @@ set -euo pipefail
 export AWS_REGION=ap-south-1
 export AWS_PAGER=""
 REPO="Suraj8982/LeaseLedger"
+# The identity GitHub presents for this repository. Besides the names, it carries the
+# account's and repository's permanent numeric IDs, so a repository deleted and recreated
+# under the same name (by anyone) gets a different identity and cannot use this role.
+# Look them up with: curl https://api.github.com/repos/Suraj8982/LeaseLedger
+GITHUB_SUBJECT="repo:Suraj8982@76249575/LeaseLedger@1460467378:ref:refs/heads/main"
 PHOTO_BUCKET="leaseledger-bucket-1"
 ROLE_NAME="leaseledger-github-deploy"
 WORK=$(mktemp -d)
@@ -151,7 +156,7 @@ cat > "$WORK/trust.json" <<EOF
     "Condition": {
       "StringEquals": {
         "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-        "token.actions.githubusercontent.com:sub": "repo:${REPO}:ref:refs/heads/main"
+        "token.actions.githubusercontent.com:sub": "${GITHUB_SUBJECT}"
       }
     }
   }]

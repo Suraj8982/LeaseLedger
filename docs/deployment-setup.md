@@ -155,10 +155,12 @@ IAM → **Roles** → **Create role**:
 Name it `deploy-web`. Then check the role's **Trust relationships** tab. The condition must name the repository and branch, like this:
 
 ```json
-"token.actions.githubusercontent.com:sub": "repo:Suraj8982/LeaseLedger:ref:refs/heads/main"
+"token.actions.githubusercontent.com:sub": "repo:Suraj8982@76249575/LeaseLedger@1460467378:ref:refs/heads/main"
 ```
 
 Without that line, any GitHub repository could use your role.
+
+The numbers are the account's and repository's permanent IDs (`curl https://api.github.com/repos/Suraj8982/LeaseLedger` shows both). GitHub includes them in the identity it presents, so a repository deleted and recreated under the same name gets a different identity. A trust policy with only the names, `repo:Suraj8982/LeaseLedger:...`, is refused with `Not authorized to perform sts:AssumeRoleWithWebIdentity`. That happened on the first deploy, and CloudTrail's `AssumeRoleWithWebIdentity` events showed the identity GitHub actually sent.
 
 **📋 Note** `AWS_DEPLOY_ROLE_ARN` = the role's ARN (`arn:aws:iam::...:role/leaseledger-github-deploy`).
 
