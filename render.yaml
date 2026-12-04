@@ -1,0 +1,44 @@
+# Render "Blueprint": the API's hosting described as code. In Render, New → Blueprint →
+# pick this repository, and Render creates the service from this file. Values marked
+# sync: false are secrets or account-specific: Render asks for them once, in its
+# dashboard, and they are never stored in this repository.
+services:
+  - type: web
+    name: leaseledger-api
+    runtime: docker
+    plan: free
+    # Closest of Render's regions to the UAE and India.
+    region: singapore
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    # Render waits for this to answer before sending traffic to a new deploy.
+    healthCheckPath: /actuator/health
+    # Deploys are started by GitHub Actions, only after every test has passed.
+    autoDeploy: false
+    envVars:
+      # Render generates a random value once and keeps it.
+      - key: LEASELEDGER_JWT_SECRET
+        generateValue: true
+      - key: AWS_REGION
+        value: ap-south-1
+      - key: LEASELEDGER_S3_BUCKET
+        value: leaseledger-bucket-1
+      - key: LEASELEDGER_NOTIFICATIONS_ENABLED
+        value: "true"
+      # Neon's connection details, as jdbc:postgresql://<host>/<database>?sslmode=require
+      - key: LEASELEDGER_DB_URL
+        sync: false
+      - key: LEASELEDGER_DB_USER
+        sync: false
+      - key: LEASELEDGER_DB_PASSWORD
+        sync: false
+      - key: LEASELEDGER_SQS_QUEUE_URL
+        sync: false
+      # The web app's address, e.g. https://d1234abcd.cloudfront.net
+      - key: LEASELEDGER_CORS_ORIGINS
+        sync: false
+      # The leaseledger-dev user's key: S3 photos and the SQS queue only.
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false

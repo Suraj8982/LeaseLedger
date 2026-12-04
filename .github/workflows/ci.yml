@@ -96,3 +96,78 @@ jobs:
 
       # Type-checks every file, then builds the files that will be uploaded to S3.
       - run: npm run build
+
+  # ---- Deployment: only for pushes to main, and only after both jobs above passed ----
+
+  deploy-api:
+    name: Deploy API to Render
+    needs: [backend, frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Render builds the Docker image from this commit itself. The deploy hook is a
+      # secret URL from Render's settings; anyone holding it can trigger a deploy.
+      - name: Trigger Render deploy
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "RENDER_DEPLOY_HOOK_URL is not set yet; skipping the API deploy."
+            exit 0
+          fi
+          curl -fsS -X POST "$DEPLOY_HOOK" > /dev/null
+          echo "Render is building and deploying ${GITHUB_SHA::7}."
+
+  deploy-web:
+    name: Deploy web app to S3 and CloudFront
+    needs: [backend, frontend]
+    # Skipped until the AWS side is set up and the repository variables exist.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.WEB_BUCKET != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # id-token: write lets this job ask GitHub for a short-lived identity token, which
+    # AWS exchanges for temporary credentials (OIDC). No AWS keys are stored in GitHub.
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      # The API's address is fixed into the built files, so the build happens here, per environment.
+      - name: Build
+        run: npm run build
+        env:
+          VITE_API_URL: ${{ vars.API_URL }}
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+
+      # Files under assets/ have a hash in their names, so they can be cached for a year:
+      # a new build produces new names. index.html must never be cached, so browsers
+      # always fetch the version that points at the newest files.
+      - name: Upload to S3
+        run: |
+          aws s3 sync dist/assets "s3://${{ vars.WEB_BUCKET }}/assets" --delete \
+            --cache-control "public,max-age=31536000,immutable"
+          aws s3 cp dist/index.html "s3://${{ vars.WEB_BUCKET }}/index.html" \
+            --cache-control "no-cache"
+
+      # Tell CloudFront's edge locations to drop their copy of index.html.
+      - name: Refresh CloudFront
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}" --paths "/index.html" > /dev/null
