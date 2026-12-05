@@ -8,7 +8,7 @@ I built it around how renting works in the UAE, where a year's rent is agreed up
 
 **Live demo:** https://day7qponw62sz.cloudfront.net (register as a manager, or as a tenant in a second browser). The API runs on a free plan that sleeps when idle, so the first request after a quiet spell can take a minute or two while it wakes up.
 
-**Status:** the backend API, the notification worker and the React web app are built, tested and deployed. Card payments are next. See [Roadmap](#roadmap).
+**Status:** the backend API, notification worker, React web app and card payments (Stripe, test mode) are built and tested; the app is deployed. See [Roadmap](#roadmap).
 
 ## What works today
 
@@ -18,6 +18,7 @@ I built it around how renting works in the UAE, where a year's rent is agreed up
 - Record payments, filter invoices by pending / overdue / paid, end a lease early
 - Tenants raise maintenance requests; managers move them through open → in progress → resolved
 - Photos upload straight from the client to S3 using presigned URLs
+- Tenants pay invoices by card through Stripe Checkout (test mode); a signed webhook marks the invoice paid
 - Tenants get emails before rent is due, weekly while it's overdue, when their lease ends, and when a maintenance request is updated
 - Leases past their end date are closed automatically and the unit freed
 
@@ -32,6 +33,8 @@ I built it around how renting works in the UAE, where a year's rent is agreed up
 **Manager A can't read manager B's data.** A role check isn't enough when two users share a role. Every lookup includes the owner in the query itself, and someone else's record returns 404, not 403, so ids can't be probed.
 
 **Emails that can't be lost or doubled.** A status change and the email about it are written in the same database transaction (an outbox table), then moved to SQS by a background publisher. The worker records what it has sent, so a message the queue delivers twice is emailed once, and a message that can't be sent stays on the queue and is retried. I checked the retry against the real queue by stopping the mail server mid-run. See [docs/05](docs/05-reminders-and-notifications.md).
+
+**Card payments where the browser is never trusted.** "Pay online" sends the tenant to Stripe's hosted page, so card numbers never touch this code. The invoice is marked paid only by Stripe's server-to-server webhook, whose HMAC signature, timestamp and amount are all checked, and each event id is recorded so a redelivered event is applied once. Live keys are refused at startup. See [docs/08](docs/08-card-payments.md).
 
 **What broke on real PostgreSQL.** The tests were green on in-memory H2. The first run against PostgreSQL in Docker couldn't even connect: the driver sends the JVM's time zone name, Windows calls India `Asia/Calcutta`, and PostgreSQL 16 rejects that legacy name. The app now runs in UTC and keeps a separate, configured clock for business dates. Details in [docs/04](docs/04-maintenance-and-file-uploads.md).
 
@@ -128,6 +131,7 @@ Send the returned `accessToken` as `Authorization: Bearer <token>` on everything
 | Invoices | `GET /api/invoices?filter=OVERDUE`, `POST /api/invoices/{id}/mark-paid` |
 | Maintenance | `GET, POST /api/maintenance-requests`, `GET /api/maintenance-requests/{id}`, `POST .../{id}/status` |
 | Photos | `POST .../{id}/photos/upload-url`, `POST .../{id}/photos` |
+| Card payments | `GET /api/payments/config`, `POST /api/invoices/{id}/checkout`, `POST /api/payments/stripe/webhook` (Stripe-signed) |
 
 Errors come back as RFC 9457 problem details. Lists are paginated with `page` and `size`.
 
@@ -140,7 +144,7 @@ cd backend
 mvn test
 ```
 
-80 tests. GitHub Actions runs all of them on every push, against a real PostgreSQL. Locally, most drive the whole application over HTTP against an in-memory database. The S3 and SQS tests start LocalStack in Docker through Testcontainers and are skipped if Docker isn't running. To run the suite against the PostgreSQL container instead:
+92 tests. GitHub Actions runs all of them on every push, against a real PostgreSQL. Locally, most drive the whole application over HTTP against an in-memory database. The S3 and SQS tests start LocalStack in Docker through Testcontainers and are skipped if Docker isn't running. To run the suite against the PostgreSQL container instead:
 
 ```bash
 mvn test -Dspring.datasource.url=jdbc:postgresql://localhost:5432/leaseledger \
@@ -157,7 +161,7 @@ mvn test -Dspring.datasource.url=jdbc:postgresql://localhost:5432/leaseledger \
 - [x] React app: manager dashboard and tenant portal
 - [x] CI pipeline (GitHub Actions)
 - [x] Live deployment: web app on S3 and CloudFront, API in Docker on Render, PostgreSQL on Neon, deployed by GitHub Actions after the tests pass
-- [ ] Card payments for invoices
+- [x] Card payments for invoices (Stripe Checkout, test mode)
 
 ## Known gaps
 
@@ -181,3 +185,4 @@ Longer write-ups of the decisions in each part, including the trade-offs:
 5. [Reminders and notifications](docs/05-reminders-and-notifications.md)
 6. [Frontend](docs/06-frontend.md)
 7. [CI and deployment](docs/07-ci-and-deployment.md)
+8. [Card payments](docs/08-card-payments.md)

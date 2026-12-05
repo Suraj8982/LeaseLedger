@@ -42,3 +42,11 @@ services:
         sync: false
       - key: AWS_SECRET_ACCESS_KEY
         sync: false
+      # Card payments (Stripe test mode only; live keys are refused at startup).
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      # Where Stripe sends tenants back after paying.
+      - key: LEASELEDGER_WEB_URL
+        value: https://day7qponw62sz.cloudfront.net

@@ -236,3 +236,35 @@ The first visit after the API has been asleep waits while Render wakes it, possi
 | Deploy web app job: `Not authorized to perform sts:AssumeRoleWithWebIdentity` | The role's trust policy doesn't match `repo:Suraj8982/LeaseLedger:ref:refs/heads/main`, or the identity provider is missing |
 | Deploy web app job: `AccessDenied` on S3 or CloudFront | The `deploy-web` inline policy has the wrong bucket, account or distribution |
 | The deploy jobs are skipped | Expected until the variables in step 6 exist |
+
+## 9. Card payments with Stripe (test mode)
+
+Optional, and free: Stripe's test mode moves no money and needs no business verification. Without these settings the app simply hides "Pay online".
+
+1. **Create a Stripe account** at stripe.com. Keep the dashboard in **Test mode** (the toggle near the top).
+
+   Stripe has limited new sign-ups from some countries, India among them. If it won't let you continue, tell me: the same design works with another provider's sandbox.
+
+2. **Copy the test secret key:** Developers → **API keys** → Secret key, starting `sk_test_`. The app refuses anything else.
+
+3. **Register the webhook:** Developers → **Webhooks** → Add endpoint:
+   - **Endpoint URL:** `https://leaseledger-api.onrender.com/api/payments/stripe/webhook`
+   - **Events:** `checkout.session.completed` and `checkout.session.expired`
+
+   Then open the endpoint and reveal its **Signing secret**, starting `whsec_`.
+
+4. **Render → leaseledger-api → Environment**, add:
+
+   | Variable | Value |
+   |---|---|
+   | `STRIPE_SECRET_KEY` | The `sk_test_…` key |
+   | `STRIPE_WEBHOOK_SECRET` | The `whsec_…` secret |
+   | `LEASELEDGER_WEB_URL` | `https://day7qponw62sz.cloudfront.net` |
+
+   Save; Render redeploys.
+
+5. **Try it** as a tenant on the live site: open a pending invoice → **Pay online** → on Stripe's page use card `4242 4242 4242 4242`, any future expiry date, any CVC and any name. You come back to "Confirming your payment…", then "Payment received".
+
+   - To see a decline, use `4000 0000 0000 0002`.
+   - In Stripe → Developers → Webhooks → your endpoint, each delivery shows the response LeaseLedger gave (200).
+   - If the API was asleep, the first delivery may time out; Stripe retries it automatically.
