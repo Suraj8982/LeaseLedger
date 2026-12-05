@@ -3,6 +3,7 @@ package com.leaseledger.security;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -35,7 +36,7 @@ class ForbiddenOverRealHttpTest {
 
     private String tenantToken() {
         Map<?, ?> body = http.postForObject("/api/auth/register", Map.of(
-                "email", "real-http-tenant@example.com", "password", "correct-horse",
+                "email", "real-http-" + UUID.randomUUID() + "@example.com", "password", "correct-horse",
                 "fullName", "Real Http", "role", "TENANT"), Map.class);
         return (String) body.get("accessToken");
     }
