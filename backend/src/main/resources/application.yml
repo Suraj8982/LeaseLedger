@@ -47,6 +47,14 @@ leaseledger:
     # Long polling: one receive call waits up to this long for a message instead of returning empty.
     receive-wait-seconds: 20
     publish-interval-ms: 5000
+  payments:
+    # Stripe test-mode secret key (sk_test_...). Blank = online payments switched off.
+    # Live keys (sk_live_...) are refused at startup.
+    stripe-secret-key: ${STRIPE_SECRET_KEY:}
+    # Signing secret of the Stripe webhook endpoint (whsec_...).
+    stripe-webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+    # Where Stripe sends the tenant back after paying or cancelling.
+    web-app-url: ${LEASELEDGER_WEB_URL:http://localhost:5173}
   cors:
     # Web origins allowed to call the API from a browser, comma-separated.
     allowed-origins: ${LEASELEDGER_CORS_ORIGINS:http://localhost:5173}
