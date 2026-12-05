@@ -14,6 +14,7 @@ import { NewLeasePage } from './leases/NewLeasePage';
 import { MaintenanceDetailPage } from './maintenance/MaintenanceDetailPage';
 import { MaintenanceListPage } from './maintenance/MaintenanceListPage';
 import { NewMaintenancePage } from './maintenance/NewMaintenancePage';
+import { PaymentResultPage } from './payments/PaymentResultPage';
 
 /** "/" sends each role to its own home page. */
 function Home() {
@@ -37,6 +38,7 @@ export function App() {
         {/* Both roles: the API decides which leases, invoices and requests each may see. */}
         <Route path="/leases/:leaseId" element={<RequireAuth><LeaseDetailPage /></RequireAuth>} />
         <Route path="/payments" element={<RequireAuth><InvoicesPage /></RequireAuth>} />
+        <Route path="/payments/result" element={<RequireAuth role="TENANT"><PaymentResultPage /></RequireAuth>} />
         <Route path="/maintenance" element={<RequireAuth><MaintenanceListPage /></RequireAuth>} />
         <Route path="/maintenance/new" element={<RequireAuth role="TENANT"><NewMaintenancePage /></RequireAuth>} />
         <Route path="/maintenance/:requestId" element={<RequireAuth><MaintenanceDetailPage /></RequireAuth>} />

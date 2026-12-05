@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { StatusBadge } from '../components/StatusBadge';
 import { formatAed, formatDate } from '../format';
+import { usePaymentsConfig } from '../payments/api';
 import { describeInvoice, useLease, useTerminateLease } from './api';
 import { InvoiceRow } from './InvoiceRow';
 
@@ -12,6 +13,8 @@ export function LeaseDetailPage() {
   const isManager = user?.role === 'MANAGER';
   const detail = useLease(leaseId);
   const terminate = useTerminateLease();
+  const payments = usePaymentsConfig();
+  const canPayOnline = !isManager && payments.data?.onlinePaymentsEnabled === true;
 
   if (detail.isPending) return <p className="muted">Loading…</p>;
   if (detail.error) return <p className="error">{detail.error.message}</p>;
@@ -69,7 +72,7 @@ export function LeaseDetailPage() {
         <tbody>
           {invoices.map(i => (
             <InvoiceRow key={i.id} invoice={i} label={describeInvoice(i, lease.installments)}
-                        canRecordPayment={isManager} />
+                        canRecordPayment={isManager} canPayOnline={canPayOnline} />
           ))}
         </tbody>
       </table>

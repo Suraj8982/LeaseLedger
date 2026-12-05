@@ -2,19 +2,23 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import type { Invoice } from '../api/types';
 import { StatusBadge } from '../components/StatusBadge';
 import { formatAed, formatDate } from '../format';
+import { useStartCheckout } from '../payments/api';
 import { useMarkPaid } from './api';
 
 /**
  * One invoice as a table row. A manager can record a payment on a pending invoice:
  * the button opens a small inline form for the cheque or transfer reference.
  */
-export function InvoiceRow({ invoice, label, canRecordPayment, leaseLink }: {
+export function InvoiceRow({ invoice, label, canRecordPayment, canPayOnline = false, leaseLink }: {
   invoice: Invoice;
   label: string;
   canRecordPayment: boolean;
+  /** Tenant, with online payments switched on. */
+  canPayOnline?: boolean;
   leaseLink?: ReactNode;
 }) {
   const markPaid = useMarkPaid();
+  const checkout = useStartCheckout();
   const [paying, setPaying] = useState(false);
   const [reference, setReference] = useState('');
 
@@ -44,7 +48,13 @@ export function InvoiceRow({ invoice, label, canRecordPayment, leaseLink }: {
             <button type="button" className="secondary" onClick={() => setPaying(false)}>Cancel</button>
           </form>
         )}
+        {canPayOnline && invoice.status === 'PENDING' && (
+          <button onClick={() => checkout.mutate(invoice.id)} disabled={checkout.isPending}>
+            {checkout.isPending ? 'Opening…' : 'Pay online'}
+          </button>
+        )}
         {markPaid.error && <div className="error small">{markPaid.error.message}</div>}
+        {checkout.error && <div className="error small">{checkout.error.message}</div>}
       </td>
     </tr>
   );

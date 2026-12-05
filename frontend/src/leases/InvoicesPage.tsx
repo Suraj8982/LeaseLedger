@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import type { InvoiceFilter } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { Pager } from '../components/Pager';
+import { usePaymentsConfig } from '../payments/api';
 import { describeInvoice, useInvoices } from './api';
 import { InvoiceRow } from './InvoiceRow';
 
@@ -21,6 +22,8 @@ export function InvoicesPage() {
   const [filter, setFilter] = useState<InvoiceFilter>('OVERDUE');
   const [page, setPage] = useState(0);
   const invoices = useInvoices(filter, page);
+  const payments = usePaymentsConfig();
+  const canPayOnline = !isManager && payments.data?.onlinePaymentsEnabled === true;
 
   return (
     <section>
@@ -52,7 +55,7 @@ export function InvoicesPage() {
             </thead>
             <tbody>
               {invoices.data.items.map(i => (
-                <InvoiceRow key={i.id} invoice={i} label={describeInvoice(i)} canRecordPayment={isManager}
+                <InvoiceRow key={i.id} invoice={i} label={describeInvoice(i)} canRecordPayment={isManager} canPayOnline={canPayOnline}
                             leaseLink={<Link to={`/leases/${i.leaseId}`}>View lease</Link>} />
               ))}
             </tbody>
