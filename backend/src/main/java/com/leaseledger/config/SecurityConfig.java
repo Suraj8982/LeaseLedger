@@ -45,6 +45,9 @@ public class SecurityConfig {
                         // See ForbiddenOverRealHttpTest.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
+                        // Stripe can't log in. The webhook proves itself with its signature,
+                        // checked in StripeWebhookVerifier.
+                        .requestMatchers("/api/payments/stripe/webhook").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
                         .anyRequest().authenticated())
                 // Not logged in -> 401. (Logged in but not allowed -> 403, the default.)

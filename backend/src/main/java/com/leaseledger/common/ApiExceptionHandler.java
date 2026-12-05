@@ -1,6 +1,8 @@
 package com.leaseledger.common;
 
 import com.leaseledger.auth.EmailAlreadyUsedException;
+import com.leaseledger.payment.PaymentProviderException;
+import com.leaseledger.payment.StripeWebhookVerifier;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
@@ -48,6 +50,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail concurrentUpdate(ObjectOptimisticLockingFailureException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "This record was changed by another request. Reload it and try again.");
+    }
+
+    @ExceptionHandler(StripeWebhookVerifier.InvalidWebhookException.class)
+    ProblemDetail invalidWebhook(StripeWebhookVerifier.InvalidWebhookException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    /** The payment provider failed or refused; not the user's fault, so 502 Bad Gateway. */
+    @ExceptionHandler(PaymentProviderException.class)
+    ProblemDetail paymentProvider(PaymentProviderException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
+                "The payment provider is unavailable. Please try again in a moment.");
     }
 
     /** Adds a field -> message map to the standard 400 so the UI can show errors next to inputs. */

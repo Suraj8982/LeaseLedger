@@ -24,4 +24,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
 
     /** Lookup and ownership check in one query: only invoices on this manager's leases. */
     Optional<Invoice> findByIdAndLeaseManagerId(Long id, Long managerId);
+
+    /** The same for a tenant: only invoices on their own leases. */
+    Optional<Invoice> findByIdAndLeaseTenantId(Long id, Long tenantId);
 }

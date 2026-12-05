@@ -22,11 +22,15 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
         // Jobs are called directly by tests instead of firing on a timer.
         "leaseledger.jobs.enabled=false",
         // Creates the publisher and consumer; the fakes below replace SQS and SMTP.
-        "leaseledger.notifications.enabled=true"})
+        "leaseledger.notifications.enabled=true",
+        // Tests sign webhook bodies with this, exactly as Stripe signs real ones.
+        "leaseledger.payments.stripe-webhook-secret=" + ApiTestBase.WEBHOOK_SECRET})
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
-@Import({FakeFileStorage.class, FakeMessageQueue.class, FakeEmailSender.class})
+@Import({FakeFileStorage.class, FakeMessageQueue.class, FakeEmailSender.class, FakePaymentGateway.class})
 public abstract class ApiTestBase {
+
+    public static final String WEBHOOK_SECRET = "whsec_test_only_not_a_real_secret";
 
     @Autowired
     protected MockMvc mvc;

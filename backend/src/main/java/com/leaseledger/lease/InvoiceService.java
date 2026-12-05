@@ -68,6 +68,16 @@ public class InvoiceService {
         };
     }
 
+    /** One invoice, for its tenant or its manager. Anyone else gets 404. */
+    @Transactional(readOnly = true)
+    public InvoiceResponse get(AuthenticatedUser caller, Long invoiceId) {
+        var invoice = (caller.role() == Role.MANAGER
+                ? invoices.findByIdAndLeaseManagerId(invoiceId, caller.id())
+                : invoices.findByIdAndLeaseTenantId(invoiceId, caller.id()))
+                .orElseThrow(() -> new NotFoundException("Invoice not found"));
+        return InvoiceResponse.from(invoice, LocalDate.now(clock));
+    }
+
     /**
      * Records a payment received outside the system (cheque, cash, bank transfer).
      * Phase 2 adds card payments, where the payment gateway triggers this instead of a manager.

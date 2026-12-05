@@ -34,6 +34,12 @@ public class InvoiceController {
         return invoiceService.list(caller, filter, page, size);
     }
 
+    @GetMapping("/{invoiceId}")
+    @PreAuthorize("hasAnyRole('MANAGER', 'TENANT')")
+    public InvoiceResponse get(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable Long invoiceId) {
+        return invoiceService.get(caller, invoiceId);
+    }
+
     @PostMapping("/{invoiceId}/mark-paid")
     @PreAuthorize("hasRole('MANAGER')")
     public InvoiceResponse markPaid(@AuthenticationPrincipal AuthenticatedUser caller,
