@@ -79,6 +79,8 @@ public class SecurityConfig {
         config.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", config);
+        // The web app reads this to tell visitors when a sleeping server is ready.
+        source.registerCorsConfiguration("/actuator/health", config);
         return source;
     }
 

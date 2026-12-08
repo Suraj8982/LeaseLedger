@@ -75,6 +75,8 @@ Before a request with an `Authorization` header or a JSON body, the browser send
 
 The token is in `localStorage`, so a refresh or a new tab stays logged in.
 
+On load, the app asks the API who the token belongs to. If the API's free server is asleep, that answer can take a minute or two, and every visitor with a saved login used to see only "Loading…". Now the front page (`WelcomePage`) needs nothing from the API, so it appears at once; `ServerNotice` wakes the server and explains the wait; and no answer is treated differently from a 401, so a sleeping server no longer looks like being logged out.
+
 `localStorage` is shared between tabs, but React's state isn't: each tab keeps its own copy of who is logged in. Logging out in one tab used to leave the others showing the old user's page until a refresh. `session.ts` now listens for the browser's `storage` event, which fires in every *other* tab when the token changes, so they log out (or switch user) straight away and drop the data they had cached.
 
 The trade-off, worth knowing for interviews: any JavaScript on the page can read `localStorage`. If the app ever had a cross-site scripting (XSS) bug, an attacker's script could steal the token. React escapes everything it renders, which removes the most common XSS route, but the risk isn't zero.

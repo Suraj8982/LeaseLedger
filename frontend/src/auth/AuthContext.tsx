@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import type { AuthResponse, Role, User } from '../api/types';
 import { getToken, onTokenChange, setToken } from './session';
 
@@ -37,7 +37,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryKey: ['me', token],
     queryFn: () => api<User>('GET', '/api/users/me'),
     enabled: token !== null,
-    retry: false,
+    // A clear "no" (401, 404) is final. No answer at all means the server is asleep or down,
+    // which says nothing about the token: keep asking rather than treat it as logged out.
+    retry: (_, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500),
+    retryDelay: 5000,
   });
 
   function startSession(response: AuthResponse) {

@@ -16,6 +16,15 @@ export class ApiError extends Error {
   }
 }
 
+/** Whether the API server is up. False, rather than an error, while it is asleep or starting. */
+export async function isApiAwake(): Promise<boolean> {
+  try {
+    return (await fetch(API_URL + '/actuator/health')).ok;
+  } catch {
+    return false;
+  }
+}
+
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 /**
@@ -36,7 +45,7 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, `Cannot reach the API at ${API_URL}. Is the backend running?`);
+    throw new ApiError(0, "Can't reach the server. It may still be waking up, so please try again in a minute.");
   }
 
   if (response.status === 401 && token) {

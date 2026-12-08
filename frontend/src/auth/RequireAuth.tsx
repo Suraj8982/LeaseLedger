@@ -16,6 +16,6 @@ export function RequireAuth({ role, children }: { role?: Role; children: ReactNo
 
   if (loading) return <p className="muted center">Loading…</p>;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  if (role && user.role !== role) return <Navigate to="/" replace />;
+  if (role && user.role !== role) return <Navigate to="/home" replace />;
   return <>{children}</>;
 }

@@ -4,6 +4,7 @@ import { RequireAuth } from './auth/RequireAuth';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { WelcomePage } from './pages/WelcomePage';
 import { PropertiesPage } from './properties/PropertiesPage';
 import { PropertyDetailPage } from './properties/PropertyDetailPage';
 import { MyLeasesPage } from './tenant/MyLeasesPage';
@@ -16,7 +17,7 @@ import { MaintenanceListPage } from './maintenance/MaintenanceListPage';
 import { NewMaintenancePage } from './maintenance/NewMaintenancePage';
 import { PaymentResultPage } from './payments/PaymentResultPage';
 
-/** "/" sends each role to its own home page. */
+/** "/home" sends each role to its own home page. */
 function Home() {
   const { user } = useAuth();
   return <Navigate to={user?.role === 'TENANT' ? '/my-leases' : '/properties'} replace />;
@@ -28,7 +29,8 @@ export function App() {
       <Route element={<Layout />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
-        <Route path="/" element={<RequireAuth><Home /></RequireAuth>} />
+        <Route path="/" element={<WelcomePage />} />
+        <Route path="/home" element={<RequireAuth><Home /></RequireAuth>} />
         <Route path="/properties" element={<RequireAuth role="MANAGER"><PropertiesPage /></RequireAuth>} />
         <Route path="/properties/:propertyId"
                element={<RequireAuth role="MANAGER"><PropertyDetailPage /></RequireAuth>} />

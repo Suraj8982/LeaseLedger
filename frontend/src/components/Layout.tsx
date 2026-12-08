@@ -1,13 +1,14 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { ServerNotice } from './ServerNotice';
 
 export function Layout() {
-  const { user, logout } = useAuth();
+  const { user, loading, logout } = useAuth();
 
   return (
     <div className="app">
       <header className="topbar">
-        <span className="brand">LeaseLedger</span>
+        <Link className="brand" to="/">LeaseLedger</Link>
         {user && (
           <nav>
             {user.role === 'MANAGER' && (
@@ -36,8 +37,15 @@ export function Layout() {
             </button>
           </div>
         )}
+        {!user && !loading && (
+          <div className="who guest">
+            <Link to="/login">Log in</Link>
+            <Link to="/register">Create account</Link>
+          </div>
+        )}
       </header>
       <main className="content">
+        {!user && <ServerNotice />}
         <Outlet />
       </main>
     </div>
