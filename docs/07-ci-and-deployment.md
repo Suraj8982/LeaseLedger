@@ -94,7 +94,7 @@ The API on Render is the exception: it runs outside AWS, so it can't use a role 
 ### Trade-offs of the $0 setup
 
 - **The API sleeps** after about 15 minutes without visitors. The next visitor waits while it starts, possibly a few minutes.
-- **Scheduled jobs run only while it's awake.** Because the reminder and expiry jobs are written to catch up, nothing is lost; it just happens on the next wake.
+- **Scheduled jobs run only while it's awake.** They run at a fixed time of day, so if the API is asleep then, that day's run is skipped. The next run that does happen picks up what was missed.
 - **Emails go to the log,** not to inboxes.
 - **Free plans can change.** If Render or Neon stop being free, the same Docker image runs on any container host, and any PostgreSQL works.
 - **With a budget,** the natural setup would be the API on ECS or EC2 with an IAM role, RDS with automated backups, the API behind the same CloudFront address, and SES for email.

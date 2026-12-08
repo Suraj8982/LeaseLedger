@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Suraj8982/LeaseLedger/actions/workflows/ci.yml/badge.svg)](https://github.com/Suraj8982/LeaseLedger/actions/workflows/ci.yml)
 
-A rent and property management backend. Property managers list their buildings and units, sign tenants onto leases, and track what has been paid. Tenants see what they owe and report maintenance problems with photos.
+A rent and property management web app. Property managers list their buildings and units, sign tenants onto leases, and track what has been paid. Tenants see what they owe and report maintenance problems with photos.
 
 I built it around how renting works in the UAE, where a year's rent is agreed up front and usually paid in one to twelve post-dated cheques. Somebody has to work out the schedule, know which payments have cleared, and chase the ones that haven't. That is the job this does.
 
@@ -54,9 +54,12 @@ flowchart LR
     svc -->|sign URLs, check uploads| s3
     pg -.->|outbox publisher| sqs[[SQS queue]]
     sqs --> worker[Notification worker] --> mail[Mail server]
+    svc -->|create checkout| stripe[Stripe]
+    stripe -.->|signed webhook| ctl
+    client -.->|pays on Stripe's page| stripe
 ```
 
-One deployable service, split into feature packages (`auth`, `user`, `property`, `lease`, `maintenance`, `storage`). I chose that over microservices deliberately: creating a lease has to update the unit and write a dozen invoices atomically, which is one database transaction here and a saga anywhere else. The piece that genuinely benefits from being separate, sending email, sits behind a queue and can run as its own process.
+One deployable service, split into feature packages (`auth`, `user`, `property`, `lease`, `maintenance`, `payment`, `notification`, `storage`). I chose that over microservices deliberately: creating a lease has to update the unit and write a dozen invoices atomically, which is one database transaction here and a saga anywhere else. The piece that genuinely benefits from being separate, sending email, sits behind a queue and can run as its own process.
 
 ## Stack
 
@@ -65,10 +68,12 @@ One deployable service, split into feature packages (`auth`, `user`, `property`,
 | Language / framework | Java 17, Spring Boot 3.4, Spring Security, Spring Data JPA |
 | Database | PostgreSQL 16, schema managed with Flyway |
 | AWS | S3 and SQS (SDK v2), LocalStack for local development |
+| Payments | Stripe Checkout and webhooks (test mode) |
 | Email | Spring Mail over SMTP, Mailpit for local development |
 | Tests | JUnit 5, MockMvc, Testcontainers |
 | Frontend | React 19, TypeScript, Vite, React Router, TanStack Query |
 | Tooling | Maven, npm, Docker, Docker Compose, GitHub Actions |
+| Hosting | S3 and CloudFront (web app), Render (API), Neon (database) |
 
 ## Running it
 
@@ -128,7 +133,7 @@ Send the returned `accessToken` as `Authorization: Bearer <token>` on everything
 | Properties | `GET, POST /api/properties`, `GET, PUT, DELETE /api/properties/{id}` |
 | Units | `GET, POST /api/properties/{id}/units`, `PUT, DELETE /api/properties/{id}/units/{unitId}` |
 | Leases | `GET, POST /api/leases`, `GET /api/leases/{id}`, `POST /api/leases/{id}/terminate` |
-| Invoices | `GET /api/invoices?filter=OVERDUE`, `POST /api/invoices/{id}/mark-paid` |
+| Invoices | `GET /api/invoices?filter=OVERDUE`, `GET /api/invoices/{id}`, `POST /api/invoices/{id}/mark-paid` |
 | Maintenance | `GET, POST /api/maintenance-requests`, `GET /api/maintenance-requests/{id}`, `POST .../{id}/status` |
 | Photos | `POST .../{id}/photos/upload-url`, `POST .../{id}/photos` |
 | Card payments | `GET /api/payments/config`, `POST /api/invoices/{id}/checkout`, `POST /api/payments/stripe/webhook` (Stripe-signed) |
@@ -169,7 +174,9 @@ Things I know are missing or simplified, so nobody has to find them the hard way
 
 - No refresh tokens or logout; access tokens live for 60 minutes.
 - Anyone can register as a manager. A real product would invite or approve them.
-- Payments are recorded by hand. No partial payments, no reversing a mistake.
+- Cheques and bank transfers are recorded by hand. No partial payments, no reversing a mistake.
+- Card payments run in Stripe's test mode only, and a payment that needs refunding is flagged rather than refunded.
+- On the live demo, emails are written to the server's log instead of being sent, and the daily reminder job runs only if the free server happens to be awake.
 - The outbox publisher and the scheduled jobs assume a single running instance.
 - Uploaded files are trusted to be the type they claim; the bytes aren't inspected.
 - S3 and SQS are tested against LocalStack, which doesn't enforce bucket access rules; email only against Mailpit.
