@@ -20,8 +20,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [token, setTokenState] = useState(getToken);
 
-  // Follow token changes made elsewhere, such as the API client dropping an expired one.
-  useEffect(() => onTokenChange(setTokenState), []);
+  // Follow every token change, wherever it was made: here, in the API client when a token
+  // expires, or in another tab.
+  useEffect(
+    () =>
+      onTokenChange(newToken => {
+        queryClient.clear(); // nothing cached from a previous user may leak into the next session
+        setTokenState(newToken);
+      }),
+    [queryClient],
+  );
 
   // Who am I? Asked only when there is a token. The token itself is not decoded here:
   // the server is the only one that can say whether it is still valid.
@@ -33,7 +41,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   function startSession(response: AuthResponse) {
-    queryClient.clear(); // nothing cached from a previous user may leak into this session
     setToken(response.accessToken);
   }
 
@@ -48,7 +55,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     logout() {
       setToken(null);
-      queryClient.clear();
     },
   };
 

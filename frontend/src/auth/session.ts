@@ -34,7 +34,17 @@ export function setToken(token: string | null): void {
   listeners.forEach(listener => listener(token));
 }
 
-/** Lets the auth context react when the API client drops an expired token. */
+// localStorage is shared by every tab, but a tab's own listeners only hear changes made in
+// that tab. The browser fires "storage" in all the *other* tabs, so logging in or out in
+// one reaches the rest. (key is null when the whole storage is cleared.)
+window.addEventListener('storage', event => {
+  if (event.storageArea === localStorage && (event.key === KEY || event.key === null)) {
+    const token = getToken();
+    listeners.forEach(listener => listener(token));
+  }
+});
+
+/** Lets the auth context follow the token: login, logout, expiry, or a change in another tab. */
 export function onTokenChange(listener: Listener): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

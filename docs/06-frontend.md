@@ -75,6 +75,8 @@ Before a request with an `Authorization` header or a JSON body, the browser send
 
 The token is in `localStorage`, so a refresh or a new tab stays logged in.
 
+`localStorage` is shared between tabs, but React's state isn't: each tab keeps its own copy of who is logged in. Logging out in one tab used to leave the others showing the old user's page until a refresh. `session.ts` now listens for the browser's `storage` event, which fires in every *other* tab when the token changes, so they log out (or switch user) straight away and drop the data they had cached.
+
 The trade-off, worth knowing for interviews: any JavaScript on the page can read `localStorage`. If the app ever had a cross-site scripting (XSS) bug, an attacker's script could steal the token. React escapes everything it renders, which removes the most common XSS route, but the risk isn't zero.
 
 The alternative is an **httpOnly cookie**, which JavaScript cannot read at all. But the browser then sends the cookie automatically with every request, which brings back CSRF, the attack the API currently avoids by not using cookies. Each option trades one risk for another. Many teams pick cookies plus CSRF tokens; for a portfolio project, `localStorage` with short-lived tokens is a reasonable, explainable choice.
