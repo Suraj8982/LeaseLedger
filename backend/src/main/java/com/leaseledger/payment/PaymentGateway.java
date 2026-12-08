@@ -29,7 +29,23 @@ public interface PaymentGateway {
     record CheckoutSession(String id, String url, Instant expiresAt) {
     }
 
+    enum CheckoutState {
+        /** The tenant can still pay on it. */
+        OPEN,
+        /** Finished: no more can be paid. Usually paid, but see {@link CheckoutResult#paid}. */
+        COMPLETE,
+        /** Timed out without payment. */
+        EXPIRED
+    }
+
+    /** What became of a checkout. The last three are only meaningful once it is complete. */
+    record CheckoutResult(CheckoutState state, boolean paid, long amountMinor, String currency, String paymentId) {
+    }
+
     String name();
 
     CheckoutSession createCheckout(CheckoutRequest request);
+
+    /** Asks the provider what became of a checkout created earlier. */
+    CheckoutResult findCheckout(String sessionId);
 }

@@ -72,4 +72,21 @@ public class StripePaymentGateway implements PaymentGateway {
             throw new PaymentProviderException("Stripe could not create the checkout: " + e.getMessage(), e);
         }
     }
+
+    @Override
+    public CheckoutResult findCheckout(String sessionId) {
+        try {
+            Session session = stripe.checkout().sessions().retrieve(sessionId);
+            CheckoutState state = switch (session.getStatus()) {
+                case "open" -> CheckoutState.OPEN;
+                case "complete" -> CheckoutState.COMPLETE;
+                case "expired" -> CheckoutState.EXPIRED;
+                default -> throw new IllegalStateException("Unknown checkout status " + session.getStatus());
+            };
+            return new CheckoutResult(state, "paid".equals(session.getPaymentStatus()),
+                    session.getAmountTotal(), session.getCurrency(), session.getPaymentIntent());
+        } catch (StripeException e) {
+            throw new PaymentProviderException("Stripe could not look up the checkout: " + e.getMessage(), e);
+        }
+    }
 }

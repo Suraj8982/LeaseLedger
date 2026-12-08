@@ -204,6 +204,34 @@ class PaymentFlowTest extends ApiTestBase {
     }
 
     @Test
+    void whenTheWebhookNeverArrivedPayingAgainFindsTheEarlierPaymentInsteadOfChargingTwice() throws Exception {
+        Setup s = setup();
+        String sessionId = FakePaymentGateway.sessionIdOf(startCheckout(s));
+        gateway.paidAtProvider(sessionId, 500_000);
+        int requestsBefore = gateway.requestCount();
+
+        // Not the finished checkout, and not a new one: the app's own result page.
+        assertThat(startCheckout(s)).endsWith("/payments/result?invoice=" + s.invoiceId() + "&outcome=success");
+        assertThat(gateway.requestCount()).isEqualTo(requestsBefore);
+        send(get("/api/invoices/" + s.invoiceId()), s.tenant(), null).andExpect(jsonPath("$.status").value("PAID"));
+
+        // The webhook turns up late. It's the same payment, not a second one to refund.
+        deliverSigned(completedEvent(newEventId(), sessionId, 500_000, "aed")).andExpect(status().isOk());
+        assertThat(payments.findByProviderSessionId(sessionId).orElseThrow().getStatus()).isEqualTo(PaymentStatus.SUCCEEDED);
+    }
+
+    @Test
+    void whenTheExpiryWebhookNeverArrivedPayingAgainStartsANewCheckout() throws Exception {
+        Setup s = setup();
+        String first = startCheckout(s);
+        gateway.expiredAtProvider(FakePaymentGateway.sessionIdOf(first));
+
+        assertThat(startCheckout(s)).isNotEqualTo(first).startsWith("https://checkout.stripe.test/");
+        assertThat(payments.findByProviderSessionId(FakePaymentGateway.sessionIdOf(first)).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.EXPIRED);
+    }
+
+    @Test
     void onlyTheInvoicesTenantCanPayAndOnlyWhilePending() throws Exception {
         Setup s = setup();
         String url = "/api/invoices/" + s.invoiceId() + "/checkout";

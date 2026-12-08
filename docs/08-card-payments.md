@@ -67,7 +67,7 @@ The alternative, embedding Stripe's card fields inside your own page (Stripe Ele
 
 The address the tenant comes back to is just a URL. Anyone can type `…/payments/result?invoice=7&outcome=success` without paying. It can also fail to happen at all: the tenant closes the tab after paying, or their connection drops.
 
-So LeaseLedger **never marks anything paid because of the redirect.** The result page only *displays* the invoice's real status from the API. Only the **webhook** (step 7), sent from Stripe's server to ours, can mark an invoice paid.
+So LeaseLedger **never marks anything paid because of the redirect.** The result page only *displays* the invoice's real status from the API. Only Stripe's own word can: normally the **webhook** (step 7), sent from Stripe's server to ours, or Stripe's answer when our server asks it directly (section 10).
 
 That's also why the result page says "Confirming your payment…" and keeps checking: the browser often arrives a second or two before the webhook does.
 
@@ -125,6 +125,7 @@ AED 25,500.00  →  2550000
 | Situation | What happens |
 |---|---|
 | The tenant clicks "Pay online" twice, or comes back later | The same open checkout is reused, not a second one, so there's never two payable pages for one invoice |
+| The tenant paid, but the webhook never arrived | The invoice still looks unpaid. On the next "Pay online", the API asks Stripe what became of the earlier checkout, finds it paid, and marks the invoice paid instead of charging again. This really happened: `checkout.session.completed` wasn't selected in Stripe, and the app kept sending the tenant back to a finished payment page |
 | The tenant closes Stripe's page without paying | Nothing charged. After an hour Stripe expires the session and sends `checkout.session.expired`; the payment becomes `EXPIRED` and a new one can be started |
 | The tenant pays, but meanwhile the manager recorded a cheque | Money was taken for an already-paid invoice. The payment is marked `REFUND_REQUIRED` and logged, rather than silently lost |
 | A webhook arrives for a checkout this app didn't create | Logged and ignored (200, so Stripe stops retrying) |
@@ -163,7 +164,7 @@ AED 25,500.00  →  2550000
 
 - **Refunds are flagged, not made.** `REFUND_REQUIRED` payments would need a manager screen and a call to Stripe's refunds API.
 - **Cards only.** Payment methods that settle later (some bank transfers) would also need the `checkout.session.async_payment_succeeded` and `…_failed` events.
-- **No reconciliation job.** A real system would also periodically ask Stripe for recent payments, in case a webhook was ever missed for good.
+- **No scheduled reconciliation.** A missed webhook is noticed only when the tenant clicks "Pay online" again. A real system would also check unresolved payments with Stripe on a schedule.
 - **Test mode only,** by design.
 
 ## Glossary

@@ -249,7 +249,7 @@ Optional, and free: Stripe's test mode moves no money and needs no business veri
 
 3. **Register the webhook:** Developers → **Webhooks** → Add endpoint:
    - **Endpoint URL:** `https://leaseledger-api.onrender.com/api/payments/stripe/webhook`
-   - **Events:** `checkout.session.completed` and `checkout.session.expired`
+   - **Events:** `checkout.session.completed` and `checkout.session.expired`. Check both are ticked: without the first, payments succeed in Stripe but the app never hears about them
 
    Then open the endpoint and reveal its **Signing secret**, starting `whsec_`.
 

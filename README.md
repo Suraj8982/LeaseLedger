@@ -34,7 +34,7 @@ I built it around how renting works in the UAE, where a year's rent is agreed up
 
 **Emails that can't be lost or doubled.** A status change and the email about it are written in the same database transaction (an outbox table), then moved to SQS by a background publisher. The worker records what it has sent, so a message the queue delivers twice is emailed once, and a message that can't be sent stays on the queue and is retried. I checked the retry against the real queue by stopping the mail server mid-run. See [docs/05](docs/05-reminders-and-notifications.md).
 
-**Card payments where the browser is never trusted.** "Pay online" sends the tenant to Stripe's hosted page, so card numbers never touch this code. The invoice is marked paid only by Stripe's server-to-server webhook, whose HMAC signature, timestamp and amount are all checked, and each event id is recorded so a redelivered event is applied once. Live keys are refused at startup. See [docs/08](docs/08-card-payments.md).
+**Card payments where the browser is never trusted.** "Pay online" sends the tenant to Stripe's hosted page, so card numbers never touch this code. The invoice is marked paid by Stripe's server-to-server webhook, whose HMAC signature, timestamp and amount are all checked, and each event id is recorded so a redelivered event is applied once. If a webhook goes missing, the next attempt to pay asks Stripe first, so nobody is charged twice. Live keys are refused at startup. See [docs/08](docs/08-card-payments.md).
 
 **What broke on real PostgreSQL.** The tests were green on in-memory H2. The first run against PostgreSQL in Docker couldn't even connect: the driver sends the JVM's time zone name, Windows calls India `Asia/Calcutta`, and PostgreSQL 16 rejects that legacy name. The app now runs in UTC and keeps a separate, configured clock for business dates. Details in [docs/04](docs/04-maintenance-and-file-uploads.md).
 
@@ -144,7 +144,7 @@ cd backend
 mvn test
 ```
 
-92 tests. GitHub Actions runs all of them on every push, against a real PostgreSQL. Locally, most drive the whole application over HTTP against an in-memory database. The S3 and SQS tests start LocalStack in Docker through Testcontainers and are skipped if Docker isn't running. To run the suite against the PostgreSQL container instead:
+94 tests. GitHub Actions runs all of them on every push, against a real PostgreSQL. Locally, most drive the whole application over HTTP against an in-memory database. The S3 and SQS tests start LocalStack in Docker through Testcontainers and are skipped if Docker isn't running. To run the suite against the PostgreSQL container instead:
 
 ```bash
 mvn test -Dspring.datasource.url=jdbc:postgresql://localhost:5432/leaseledger \

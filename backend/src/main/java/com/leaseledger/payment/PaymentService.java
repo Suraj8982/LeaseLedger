@@ -13,6 +13,7 @@ import com.leaseledger.notification.Notification;
 import com.leaseledger.notification.NotificationOutbox;
 import com.leaseledger.notification.NotificationType;
 import com.leaseledger.payment.PaymentGateway.CheckoutRequest;
+import com.leaseledger.payment.PaymentGateway.CheckoutResult;
 import com.leaseledger.payment.PaymentGateway.CheckoutSession;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -29,17 +30,19 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Online payment of an invoice, in two halves that never trust each other's word:
+ * Online payment of an invoice, in two halves:
  *
  * <ol>
  *   <li>{@link #startCheckout}: the tenant asks to pay; we ask the provider for a payment
- *       page and send the tenant there. Nothing is marked paid.</li>
+ *       page and send the tenant there. If an earlier page is still unresolved, we first
+ *       ask the provider what became of it, in case its confirmation never reached us.</li>
  *   <li>{@link #handleStripeWebhook}: the provider calls us, server to server, signed, to
- *       say the money was collected. Only this marks the invoice paid.</li>
+ *       say the money was collected, and the invoice is marked paid.</li>
  * </ol>
  *
  * The tenant's browser coming back to a "success" page proves nothing: anyone can type
- * that address. The signed webhook is the only source of truth.
+ * that address. Only the provider's own word counts: a signed webhook, or its answer when
+ * we ask it directly.
  */
 @Service
 public class PaymentService {
@@ -81,7 +84,10 @@ public class PaymentService {
 
     // ---- 1. Starting a payment ------------------------------------------------------------
 
-    /** @return the address of the provider's payment page for this invoice */
+    /**
+     * @return where to send the tenant: the provider's payment page for this invoice, or
+     *         the app's own result page if it turns out they have already paid
+     */
     @Transactional
     public String startCheckout(Long tenantId, Long invoiceId) {
         PaymentGateway provider = gateway.getIfAvailable();
@@ -97,16 +103,38 @@ public class PaymentService {
         }
 
         Instant now = Instant.now(clock);
+        String base = properties.webAppUrl() + "/payments/result?invoice=" + invoiceId;
+
+        // Our record of an earlier checkout can be out of date: if its webhook never
+        // arrived, a paid one still looks pending here. Ask the provider before reusing or
+        // replacing it, or the tenant could be sent to a dead page or charged twice. If the
+        // provider can't be asked, this fails (502) and no new checkout is created.
+        String openCheckout = null;
+        for (Payment existing : payments.findByInvoiceIdOrderByIdDesc(invoiceId)) {
+            if (existing.getStatus() != PaymentStatus.PENDING) {
+                continue;
+            }
+            CheckoutResult result = provider.findCheckout(existing.getProviderSessionId());
+            switch (result.state()) {
+                case COMPLETE -> {
+                    settle(existing, result);
+                    return base + "&outcome=success";
+                }
+                case EXPIRED -> existing.expire(now);
+                case OPEN -> {
+                    if (openCheckout == null && existing.isReusable(now)) {
+                        openCheckout = existing.getCheckoutUrl();
+                    }
+                }
+            }
+        }
         // A tenant who clicks "Pay" twice, or comes back to it, goes to the same payment
         // page rather than a second one: two open checkouts could both be paid.
-        for (Payment existing : payments.findByInvoiceIdOrderByIdDesc(invoiceId)) {
-            if (existing.isReusable(now)) {
-                return existing.getCheckoutUrl();
-            }
+        if (openCheckout != null) {
+            return openCheckout;
         }
 
         long attempt = payments.countByInvoiceId(invoiceId) + 1;
-        String base = properties.webAppUrl() + "/payments/result?invoice=" + invoiceId;
         CheckoutSession session = provider.createCheckout(new CheckoutRequest(
                 invoiceId,
                 toMinorUnits(invoice.getAmount()),
@@ -164,22 +192,34 @@ public class PaymentService {
 
     private void sessionCompleted(JsonNode session) {
         Payment payment = findPayment(session);
-        if (payment == null) {
+        if (payment != null) {
+            settle(payment, new CheckoutResult(PaymentGateway.CheckoutState.COMPLETE,
+                    "paid".equals(session.path("payment_status").asText()),
+                    session.path("amount_total").asLong(-1),
+                    session.path("currency").asText(),
+                    session.path("payment_intent").asText(null)));
+        }
+    }
+
+    /** Applies a finished checkout, whether we heard of it by webhook or by asking. */
+    private void settle(Payment payment, CheckoutResult result) {
+        // Already applied: the webhook arrived after we had asked the provider ourselves.
+        // Without this, the now-paid invoice would look like it had been paid twice.
+        if (payment.getStatus() == PaymentStatus.SUCCEEDED || payment.getStatus() == PaymentStatus.REFUND_REQUIRED) {
             return;
         }
         // "complete" can also mean "started a bank transfer that may still fail". Cards
         // are paid immediately; anything else waits for a later event.
-        if (!"paid".equals(session.path("payment_status").asText())) {
-            log.info("Checkout {} completed but not yet paid ({})", payment.getProviderSessionId(),
-                    session.path("payment_status").asText());
+        if (!result.paid()) {
+            log.info("Checkout {} completed but not yet paid", payment.getProviderSessionId());
             return;
         }
         Instant now = Instant.now(clock);
-        String providerPaymentId = session.path("payment_intent").asText(null);
+        String providerPaymentId = result.paymentId();
 
         // Never assume the provider charged what we asked: check amount and currency.
-        long charged = session.path("amount_total").asLong(-1);
-        String currency = session.path("currency").asText();
+        long charged = result.amountMinor();
+        String currency = result.currency();
         if (charged != toMinorUnits(payment.getAmount()) || !CURRENCY.equalsIgnoreCase(currency)) {
             payment.fail(PaymentStatus.FAILED, providerPaymentId,
                     "Charged " + charged + " " + currency + ", expected " + toMinorUnits(payment.getAmount()) + " " + CURRENCY, now);

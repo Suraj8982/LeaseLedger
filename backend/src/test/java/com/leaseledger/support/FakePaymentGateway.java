@@ -18,6 +18,7 @@ public class FakePaymentGateway implements PaymentGateway {
 
     private final Map<String, CheckoutSession> byIdempotencyKey = new HashMap<>();
     private final List<CheckoutRequest> requests = new ArrayList<>();
+    private final Map<String, CheckoutResult> results = new HashMap<>();
     private int counter;
 
     @Override
@@ -32,6 +33,21 @@ public class FakePaymentGateway implements PaymentGateway {
             String id = "cs_test_fake_" + (++counter) + "_" + System.nanoTime();
             return new CheckoutSession(id, "https://checkout.stripe.test/pay/" + id, request.expiresAt());
         });
+    }
+
+    /** Open until a test says otherwise. */
+    @Override
+    public synchronized CheckoutResult findCheckout(String sessionId) {
+        return results.getOrDefault(sessionId, new CheckoutResult(CheckoutState.OPEN, false, 0, "aed", null));
+    }
+
+    /** The tenant paid at the provider, whether or not a webhook has told the app. */
+    public synchronized void paidAtProvider(String sessionId, long amountMinor) {
+        results.put(sessionId, new CheckoutResult(CheckoutState.COMPLETE, true, amountMinor, "aed", "pi_test_" + sessionId));
+    }
+
+    public synchronized void expiredAtProvider(String sessionId) {
+        results.put(sessionId, new CheckoutResult(CheckoutState.EXPIRED, false, 0, "aed", null));
     }
 
     public synchronized CheckoutRequest lastRequest() {
